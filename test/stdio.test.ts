@@ -21,7 +21,7 @@ describe("stdio mode (what `npx rechnungsapi-mcp` runs)", () => {
     )
     try {
       expect(client.getServerVersion()).toMatchObject({ name: "rechnungsapi-mcp", version: pkg.version })
-      expect((await client.listTools()).tools).toHaveLength(10)
+      expect((await client.listTools()).tools).toHaveLength(13)
 
       const res = await client.callTool({ name: "validate_xrechnung_xml", arguments: { xml: "<x/>" } })
       expect(res.isError).toBeFalsy()

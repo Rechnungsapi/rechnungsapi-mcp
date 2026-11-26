@@ -34,7 +34,7 @@ describe("what an AI client is told about the server", () => {
 
   it("gives every tool a description and an object input schema", async () => {
     const { tools } = await client.listTools()
-    expect(tools).toHaveLength(10)
+    expect(tools).toHaveLength(13)
     for (const tool of tools) {
       expect(tool.description, tool.name).toBeTruthy()
       expect(tool.inputSchema.type, tool.name).toBe("object")
@@ -61,6 +61,98 @@ describe("what an AI client is told about the server", () => {
     expect(schema.required ?? []).not.toContain("transport")
     expect(schema.properties.transport.type).toBe("object")
     expect(schema.properties.transport.description).toContain("https://rechnungsapi.de/api-docs#email-transport")
+  })
+})
+
+describe("create_zugferd_invoice_from_template", () => {
+  it("sends the template, options and transport in the body, and the idempotency key as a header only", async () => {
+    const before = upstream.requests.length
+    const res = await client.callTool({
+      name: "create_zugferd_invoice_from_template",
+      arguments: {
+        invoice: { invoiceNumber: "RE-1", note: "Größe ö" },
+        templateId: "tpl-42",
+        invoiceFilename: "re-1.pdf",
+        invoicePassthrough: false,
+        idempotencyKey: "uuid-1",
+        transport: { type: "email", useTransport: true },
+      },
+    })
+    expect(res.isError).toBeFalsy()
+    const sent = upstream.requests.slice(before)
+    expect(sent).toHaveLength(1)
+    expect(sent[0].idempotencyKey).toBe("uuid-1")
+    expect(JSON.parse(sent[0].body)).toEqual({
+      invoice: { invoiceNumber: "RE-1", note: "Größe ö" },
+      templateId: "tpl-42",
+      invoiceFilename: "re-1.pdf",
+      invoicePassthrough: false,
+      transport: { type: "email", useTransport: true },
+    })
+  })
+
+  it("sends only invoice and templateId, and no idempotency header, when nothing else is given", async () => {
+    const before = upstream.requests.length
+    await client.callTool({ name: "create_zugferd_invoice_from_template", arguments: { invoice: { n: 1 }, templateId: "t" } })
+    expect(upstream.requests[before].idempotencyKey).toBeUndefined()
+    expect(JSON.parse(upstream.requests[before].body)).toEqual({ invoice: { n: 1 }, templateId: "t" })
+  })
+
+  it("rejects a call without a templateId without calling the API", async () => {
+    const before = upstream.requests.length
+    const outcome = await client.callTool({ name: "create_zugferd_invoice_from_template", arguments: { invoice: { n: 1 } } }).then(
+      (r) => r.isError === true,
+      () => true,
+    )
+    expect(outcome).toBe(true)
+    expect(upstream.requests.length).toBe(before)
+  })
+})
+
+describe("send_email and resend_email", () => {
+  const mail = { sender: "rechnung@firma.de", receiver: "kunde@example.com", subject: "Rechnung {invoicenumber}", message: "Hallo" }
+
+  it("send_email wraps the mail in an email transport that is switched on", async () => {
+    const before = upstream.requests.length
+    const attachments = [{ fileName: "re.pdf", fileBase64: "JVBERi0=" }]
+    const res = await client.callTool({
+      name: "send_email",
+      arguments: { ...mail, senderName: "Firma", cc: "cc@example.com", bcc: "bcc@example.com", content: { invoicenumber: "RE-1" }, attachments },
+    })
+    expect(res.isError).toBeFalsy()
+    const sent = upstream.requests.slice(before)
+    expect(sent).toHaveLength(1)
+    expect(JSON.parse(sent[0].body)).toEqual({
+      transport: {
+        type: "email",
+        useTransport: true,
+        email: { ...mail, senderName: "Firma", cc: "cc@example.com", bcc: "bcc@example.com", content: { invoicenumber: "RE-1" }, attachments },
+      },
+    })
+  })
+
+  it("send_email leaves out the optional fields that were not given", async () => {
+    const before = upstream.requests.length
+    await client.callTool({ name: "send_email", arguments: mail })
+    expect(JSON.parse(upstream.requests[before].body)).toEqual({ transport: { type: "email", useTransport: true, email: mail } })
+  })
+
+  it.each([["receiver"], ["subject"], ["message"], ["sender"]])("send_email without `%s` is rejected without calling the API", async (missing) => {
+    const before = upstream.requests.length
+    const args: Record<string, unknown> = { ...mail }
+    delete args[missing]
+    const outcome = await client.callTool({ name: "send_email", arguments: args }).then(
+      (r) => r.isError === true,
+      () => true,
+    )
+    expect(outcome).toBe(true)
+    expect(upstream.requests.length).toBe(before)
+  })
+
+  it("resend_email sends just the token", async () => {
+    const before = upstream.requests.length
+    await client.callTool({ name: "resend_email", arguments: { resendToken: "R-1" } })
+    expect(JSON.parse(upstream.requests[before].body)).toEqual({ resendToken: "R-1" })
   })
 })
 

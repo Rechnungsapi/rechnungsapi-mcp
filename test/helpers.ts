@@ -27,7 +27,7 @@ export function cleanEnv(): Record<string, string> {
   return env
 }
 
-export type UpstreamRequest = { method: string; url: string; authorization?: string; body: string }
+export type UpstreamRequest = { method: string; url: string; authorization?: string; idempotencyKey?: string; body: string }
 export type UpstreamReply = { status: number; body: unknown }
 
 /** A stand-in for the RechnungsAPI gateway that records every request it receives. */
@@ -41,6 +41,7 @@ export async function startUpstream(respond?: (req: UpstreamRequest) => Upstream
         method: req.method ?? "",
         url: req.url ?? "",
         authorization: req.headers.authorization,
+        idempotencyKey: req.headers["idempotency-key"] as string | undefined,
         body: Buffer.concat(chunks).toString("utf8"),
       }
       requests.push(rec)

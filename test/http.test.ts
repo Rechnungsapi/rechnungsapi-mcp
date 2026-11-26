@@ -15,8 +15,11 @@ const EXPECTED_TOOLS = [
   "create_xrechnung",
   "create_zugferd_from_pdf",
   "create_zugferd_invoice",
+  "create_zugferd_invoice_from_template",
   "create_zugferd_pdf",
   "extract_xrechnung_from_zugferd",
+  "resend_email",
+  "send_email",
   "validate_xrechnung_xml",
   "validate_zugferd_pdf",
 ]
@@ -68,7 +71,7 @@ describe("URLs people actually type", () => {
   it.each(["/mcp/", "/mcp?x=1", "/mcp/?x=1"])("POST %s reaches the MCP endpoint", async (path) => {
     const r = await fetch(`${server.base}${path}`, { method: "POST", headers: { ...MCP_HEADERS, authorization: "Bearer some-token" }, body: toolsList })
     expect(r.status).toBe(200)
-    expect((await r.text()).match(/"name":"/g)?.length).toBe(10)
+    expect((await r.text()).match(/"name":"/g)?.length).toBe(EXPECTED_TOOLS.length)
   })
 
   it.each(["/health/", "/health?probe=1"])("GET %s is the health check", async (path) => {
@@ -121,7 +124,7 @@ describe("authentication", () => {
   it.each([["Bearer some-token"], ["bearer some-token"], ["some-token"]])("Authorization: %s is accepted", async (authorization) => {
     const r = await fetch(`${server.base}/mcp`, { method: "POST", headers: { ...MCP_HEADERS, authorization }, body: toolsList })
     expect(r.status).toBe(200)
-    expect((await r.text()).match(/"name":"/g)?.length).toBe(10)
+    expect((await r.text()).match(/"name":"/g)?.length).toBe(EXPECTED_TOOLS.length)
   })
 })
 
@@ -175,7 +178,7 @@ describe("request validation", () => {
 })
 
 describe("with the official MCP client", () => {
-  it("connects, negotiates a protocol version and lists all ten tools", async () => {
+  it("connects, negotiates a protocol version and lists all thirteen tools", async () => {
     const client = await connect("tok-official")
     const info = client.getServerVersion()
     expect(info).toMatchObject({ name: "rechnungsapi-mcp", version: pkg.version })

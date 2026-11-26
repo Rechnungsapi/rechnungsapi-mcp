@@ -73,7 +73,7 @@ It works with Claude Code, Claude Desktop and Open WebUI, and with any MCP clien
 
 - **Nothing to install.** Use the hosted server at `mcp.rechnungsapi.de`, or run the same server locally with one `npx` line.
 - **Your token, your data.** Every request carries the caller's own token, so nothing is shared between customers. The server stores no invoices, and its logs hold request metadata only (path, status, timing), never invoice data, tool arguments or tokens.
-- **Complete.** Ten tools cover creating, validating and reading e-invoices, including asynchronous analysis for big files.
+- **Complete.** Thirteen tools cover creating, validating and reading e-invoices, including asynchronous analysis for big files and sending invoices by email.
 - **Built for Germany and the EU.** RechnungsAPI is built for EN 16931, GoBD and GDPR, with data processed on German servers, and supports ZUGFeRD, XRechnung and Factur-X.
 - **Open source and typed.** MIT licensed and built on the [`rechnungsapi-sdk`](https://www.npmjs.com/package/rechnungsapi-sdk).
 - **Free to start.** Try it without a credit card.
@@ -83,6 +83,7 @@ It works with Claude Code, Claude Desktop and Open WebUI, and with any MCP clien
 | Tool | Description |
 |---|---|
 | `create_zugferd_invoice` | Create a ZUGFeRD PDF/A-3 from structured invoice JSON + a visual PDF |
+| `create_zugferd_invoice_from_template` | Create a ZUGFeRD invoice PDF from structured invoice JSON with one of your own invoice templates; an idempotency key makes retries safe |
 | `create_xrechnung` | Create an XRechnung XML from structured invoice JSON |
 | `create_zugferd_pdf` | Embed an existing XRechnung XML into a visual PDF |
 | `extract_xrechnung_from_zugferd` | Extract the embedded XRechnung XML from a ZUGFeRD PDF as JSON |
@@ -91,6 +92,8 @@ It works with Claude Code, Claude Desktop and Open WebUI, and with any MCP clien
 | `analyze_pdf_invoice` | Extract structured invoice JSON from a scanned/PDF invoice |
 | `analyze_pdf_invoice_async_submit` / `analyze_pdf_invoice_async_status` | Async analysis for large files |
 | `create_zugferd_from_pdf` | Convert a PDF/scan directly into a validated ZUGFeRD PDF |
+| `send_email` | Send a standalone email with attachments and `{placeholders}` (needs the email delivery add-on) |
+| `resend_email` | Resend an earlier email to its original recipients, using the `resendToken` from the earlier response |
 
 Each tool maps to one RechnungsAPI endpoint. The [API documentation](https://rechnungsapi.de/api-docs#endpoints) shows its request and response.
 

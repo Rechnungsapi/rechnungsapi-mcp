@@ -70,6 +70,91 @@ export function registerTools(server: McpServer, client: RechnungsApiClient): vo
   )
 
   server.registerTool(
+    "create_zugferd_invoice_from_template",
+    {
+      title: "Create ZUGFeRD invoice from a template",
+      description:
+        "Create a ZUGFeRD invoice PDF from structured invoice JSON, laid out with one of your own invoice templates " +
+        "(templateId). Unlike create_zugferd_invoice, no visual PDF has to be supplied. The response carries the PDF as " +
+        "base64 (filecontentB64). Pass idempotencyKey to make retries safe: the same key with the same invoice replays the " +
+        "first response and uses no credits.",
+      inputSchema: {
+        invoice: invoiceJsonSchema,
+        templateId: z.string().describe("ID of one of the invoice templates stored in your RechnungsAPI account"),
+        invoiceFilename: z.string().optional().describe("Custom file name for the generated PDF (also used for the email attachment)"),
+        invoicePassthrough: z
+          .boolean()
+          .optional()
+          .describe(
+            "API default is true: the document is only returned in the response. Set false to also store it, so it can be " +
+              "downloaded from the invoice list in your account later.",
+          ),
+        idempotencyKey: z
+          .string()
+          .optional()
+          .describe(
+            "Any unique string, e.g. a UUID, sent as the Idempotency-Key request header. The same key with an identical " +
+              "invoice within 24 hours returns the first response instead of creating a new invoice; with a different invoice " +
+              "it is rejected with 409.",
+          ),
+        transport: transportSchema,
+      },
+    },
+    async ({ invoice, templateId, invoiceFilename, invoicePassthrough, idempotencyKey, transport }) =>
+      asToolResult(() =>
+        client.createInvoicePdfFromJson(invoice, templateId, { invoiceFilename, invoicePassthrough, idempotencyKey, transport }),
+      ),
+  )
+
+  server.registerTool(
+    "send_email",
+    {
+      title: "Send an email",
+      description:
+        "Send a real email through RechnungsAPI's email delivery, independent of creating an invoice (needs the email " +
+        "delivery add-on on the account). Subject and message may contain {placeholders} that are filled from `content`; " +
+        "attachments are passed as base64. The response carries a resendToken for resend_email.",
+      inputSchema: {
+        sender: z.string().describe("Sender email address"),
+        senderName: z.string().optional().describe("Sender display name"),
+        receiver: z.string().describe("Recipient address; comma-separated for several"),
+        cc: z.string().optional().describe("CC addresses, comma-separated"),
+        bcc: z.string().optional().describe("BCC addresses, comma-separated"),
+        subject: z.string().describe("Subject; may contain {placeholders}"),
+        message: z.string().describe("Body as plain text or full HTML; may contain {placeholders}"),
+        content: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe('Values for the {placeholders}, e.g. { "invoicenumber": "RE-2026-001" } fills {invoicenumber}'),
+        attachments: z
+          .array(
+            z.object({
+              fileName: z.string().describe("File name including extension, e.g. rechnung.pdf"),
+              fileBase64: z.string().describe("Base64-encoded file content"),
+            }),
+          )
+          .optional()
+          .describe("Files to attach"),
+      },
+    },
+    async (email) => asToolResult(() => client.sendEmail(email)),
+  )
+
+  server.registerTool(
+    "resend_email",
+    {
+      title: "Resend an email",
+      description:
+        "Resend an email that was sent before to its original recipients, without generating the document again. Takes the " +
+        "resendToken from the response of a create_* call that used `transport`, or of send_email.",
+      inputSchema: {
+        resendToken: z.string().describe("The resendToken from the earlier response"),
+      },
+    },
+    async ({ resendToken }) => asToolResult(() => client.resendEmail(resendToken)),
+  )
+
+  server.registerTool(
     "create_zugferd_pdf",
     {
       title: "Embed XRechnung XML into a PDF",

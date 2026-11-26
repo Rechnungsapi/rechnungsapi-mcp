@@ -20,6 +20,10 @@ const CASES: Array<{ tool: string; args: Record<string, unknown>; method: string
   { tool: "analyze_pdf_invoice_async_submit", args: { pdfBase64: "p64" }, method: "POST", route: "/createJSONFromAnalysedPdfAsync" },
   { tool: "analyze_pdf_invoice_async_status", args: { jobId: "job-1" }, method: "GET", route: "/rechnungsapi-invoice-async-status?id=job-1" },
   { tool: "create_zugferd_from_pdf", args: { pdfBase64: "p64" }, method: "POST", route: "/createZugferdFromPdf" },
+  { tool: "create_zugferd_invoice_from_template", args: { invoice: { n: 1 }, templateId: "tpl-1" }, method: "POST", route: `${GATEWAY}/createInvoicePdfFromJson` },
+  // the delivery routes sit directly under /api/v1, not under /zugferd
+  { tool: "send_email", args: { sender: "a@x.de", receiver: "b@y.de", subject: "s", message: "m" }, method: "POST", route: "/api/v1/delivery" },
+  { tool: "resend_email", args: { resendToken: "R1" }, method: "POST", route: "/api/v1/sendEmailWithZugferdData" },
 ]
 
 let upstream: Awaited<ReturnType<typeof startUpstream>>
